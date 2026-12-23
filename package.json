@@ -1,0 +1,17 @@
+{
+  "name": "git-crimes",
+  "version": "0.1.0",
+  "description": "Every repo has a record. Find the 3 a.m. commits, the fix-fix-fix sprees and the Friday evening pushes, then print the wanted poster.",
+  "keywords": ["git", "cli", "commit", "commits", "history", "fun", "roast", "wrapped", "stats", "poster", "npx"],
+  "license": "MIT",
+  "author": "DaniilPak",
+  "homepage": "https://github.com/DaniilPak/git-crimes#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/DaniilPak/git-crimes.git" },
+  "bugs": "https://github.com/DaniilPak/git-crimes/issues",
+  "type": "module",
+  "bin": { "git-crimes": "bin/git-crimes.js" },
+  "exports": "./src/index.js",
+  "files": ["bin", "src"],
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test" }
+}

@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const cli = fileURLToPath(new URL("../bin/git-crimes.js", import.meta.url));
+let dir;
+const run = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd: dir, encoding: "utf8", env: { ...process.env, NO_COLOR: "1" } });
+
+before(() => {
+  dir = mkdtempSync(join(tmpdir(), "crimes <&> "));
+  const git = (args, env) => execFileSync("git", ["-c", "commit.gpgsign=false", ...args], { cwd: dir, env: { ...process.env, ...env } });
+  git(["init", "-q"]);
+  const commit = (name, message, date) => {
+    writeFileSync(join(dir, "a.txt"), message + date);
+    git(["add", "."]);
+    const env = { GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: `${name}@example.com`, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: `${name}@example.com`, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date };
+    git(["commit", "-q", "-m", message], env);
+  };
+  commit("ann", "Add the first page", "2026-03-10T12:00:00+0000");
+  commit("ann", "stuff", "2026-03-11T03:10:00+0000");
+  commit("bob", "fix the damn thing", "2026-03-13T18:00:00+0000");
+});
+after(() => rmSync(dir, { recursive: true, force: true }));
+
+test("prints a rap sheet without color codes", () => {
+  const { stdout, status } = run();
+  assert.equal(status, 0);
+  assert.match(stdout, /RAP SHEET/);
+  assert.match(stdout, /Endangering a Weekend +×1/);
+  assert.match(stdout, /fix the d\*\*\* thing/);
+  assert.doesNotMatch(stdout, /\x1b|damn/);
+});
+
+test("filters by author and date", () => {
+  const report = (...args) => JSON.parse(run("--json", ...args).stdout);
+  assert.equal(report().commits, 3);
+  assert.equal(report("--author", "bob").commits, 1);
+  assert.equal(report("--until", "2026-03-12").commits, 2);
+  assert.match(run("--author", "nobody").stdout, /No commits match/);
+});
+
+test("the poster is valid, escaped, and never shows names or commit messages", () => {
+  const { status } = run("--poster", "out.svg");
+  assert.equal(status, 0);
+  const svg = readFileSync(join(dir, "out.svg"), "utf8");
+  assert.match(svg, /^<svg /);
+  assert.match(svg, /CRIMES &#60;&#38;&#62; /);
+  assert.doesNotMatch(svg, /ann|bob|stuff|damn|NaN|undefined/);
+});
+
+test("fails clearly", () => {
+  const bad = run("--limit", "0");
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /--limit/);
+  const outside = spawnSync(process.execPath, [cli, tmpdir()], { encoding: "utf8" });
+  assert.equal(outside.status, 1);
+  assert.match(outside.stderr, /not a git repository/);
+});
