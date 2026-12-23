@@ -6,6 +6,8 @@
 npx git-crimes
 ```
 
+> **Not on npm yet.** Until it is, use `npx github:DaniilPak/git-crimes` instead.
+
 <img src="docs/wanted.svg" alt="Wanted poster of a pixel-art raccoon for a made-up repo, legacy-monolith, sentenced to 87 years" width="420">
 
 Run it in any git repo. There is nothing to set up, it has no dependencies, and **nothing leaves your computer**.
