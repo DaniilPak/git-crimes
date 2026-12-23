@@ -7,11 +7,12 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const cli = fileURLToPath(new URL("../bin/git-crimes.js", import.meta.url));
+const windows = process.platform === "win32";
 let dir;
 const run = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd: dir, encoding: "utf8", env: { ...process.env, NO_COLOR: "1" } });
 
 before(() => {
-  dir = mkdtempSync(join(tmpdir(), "crimes <&> "));
+  dir = mkdtempSync(join(tmpdir(), windows ? "crimes & " : "crimes <&> ")); // Windows forbids < and > in names
   const git = (args, env) => execFileSync("git", ["-c", "commit.gpgsign=false", ...args], { cwd: dir, env: { ...process.env, ...env } });
   git(["init", "-q"]);
   const commit = (name, message, date) => {
@@ -48,7 +49,7 @@ test("the poster is valid, escaped, and never shows names or commit messages", (
   assert.equal(status, 0);
   const svg = readFileSync(join(dir, "out.svg"), "utf8");
   assert.match(svg, /^<svg /);
-  assert.match(svg, /CRIMES &#60;&#38;&#62; /);
+  assert.match(svg, windows ? /CRIMES &#38; / : /CRIMES &#60;&#38;&#62; /);
   assert.doesNotMatch(svg, /ann|bob|stuff|damn|NaN|undefined/);
 });
 
