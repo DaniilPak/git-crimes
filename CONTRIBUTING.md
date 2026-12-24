@@ -45,7 +45,7 @@ This example charges people for emoji. Yours needs the same three changes.
 `find` gets all the commits and returns the guilty ones. Two helpers cover most crimes:
 
 - `some((commit) => …)` looks at one commit at a time.
-- `adds((path) => …)` finds commits that add or change a file with a matching path.
+- `adds((path) => …)` finds commits that add or change a file with a matching path. Deleting a file never counts.
 
 If your crime needs several commits in order, start from `fixSprees` in the same file.
 
@@ -60,7 +60,13 @@ test("emoji", () => {
 });
 ```
 
-The innocent list matters most. Fill it with normal commits that look a bit like the crime. To set a date or files, use `commit("Add parser", { at: "2026-03-10T03:12:00+00:00", files: ["src/a.js"] })` instead of a string.
+The innocent list matters most. Fill it with normal commits that look a bit like the crime. A string is a commit with that message. If your crime looks at files or dates, use `commit()` instead:
+
+```js
+commit("Add parser", { files: ["src/a.js"] }) // adds one line to src/a.js
+commit("Remove parser", { files: [{ path: "src/a.js", added: 0, removed: 4, deleted: true }] })
+commit("Add parser", { at: "2026-03-10T03:12:00+00:00" })
+```
 
 **3. Add a row** to the table under "The law" in the [README](README.md).
 
@@ -77,7 +83,7 @@ Then run `npm test`. It tells you if a step is missing. Run your crime on a few 
 | `date.year`, `date.month`, `date.day` | `2026`, `12`, `25`. January is `1` |
 | `date.time` | Milliseconds, for comparing two commits |
 | `isRoot` | `true` for a repo's first commit |
-| `files` | A list of `{ path, added, removed, binary }`, where `added` and `removed` count lines |
+| `files` | A list of `{ path, added, removed, binary, deleted }`, where `added` and `removed` count lines |
 
 Merge commits and bots are already left out.
 

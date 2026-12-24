@@ -8,7 +8,7 @@ let n = 0;
 /** A made-up commit. Without options it's innocent: a Tuesday at noon, with no files. */
 function commit(subject, { at = "2026-03-10T12:00:00+01:00", files = [], email = "a@example.com", isRoot = false } = {}) {
   return { hash: String(++n).padStart(40, "0"), isRoot, author: email.split("@")[0], email, date: parseDate(at), subject,
-    files: files.map((f) => ({ added: 1, removed: 0, binary: false, ...(typeof f === "string" ? { path: f } : f) })) };
+    files: files.map((f) => ({ added: 1, removed: 0, binary: false, deleted: false, ...(typeof f === "string" ? { path: f } : f) })) };
 }
 const charged = (...commits) => Object.fromEntries(investigate(commits).charges.map((c) => [c.id, c.counts]));
 
@@ -16,6 +16,7 @@ const tried = new Set();
 /** Checks one crime against commits that are guilty and similar ones that are innocent. A string is a commit with that message. */
 function accuse(id, { guilty, innocent }) {
   tried.add(id);
+  assert.ok(CRIMES.some((c) => c.id === id), `there is no crime with the id "${id}" in src/crimes.js`);
   const check = (example, expected) => {
     const suspect = typeof example === "string" ? commit(example) : example;
     const { subject, date, files } = suspect;
