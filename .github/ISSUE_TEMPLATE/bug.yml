@@ -1,0 +1,24 @@
+name: Report a bug or a false accusation
+description: It crashed, looks wrong, or charged an innocent commit
+labels: ["bug"]
+body:
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+      description: For a false accusation, give the charge and a commit message, date or file name that triggers it. Leave out names and anything private.
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      placeholder: npx git-crimes --since 2026-01-01
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Your system, and the output of `node --version` and `git --version`
+      placeholder: Windows 11, Node 24.1.0, git 2.54.0

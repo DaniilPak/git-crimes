@@ -1,14 +1,31 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { censor, investigate, sentenceFor } from "../src/crimes.js";
+import { censor, CRIMES, investigate, sentenceFor } from "../src/crimes.js";
 import { clean, parseDate, parseLog } from "../src/git.js";
 
 let n = 0;
+/** A made-up commit. Without options it's innocent: a Tuesday at noon, with no files. */
 function commit(subject, { at = "2026-03-10T12:00:00+01:00", files = [], email = "a@example.com", isRoot = false } = {}) {
   return { hash: String(++n).padStart(40, "0"), isRoot, author: email.split("@")[0], email, date: parseDate(at), subject,
     files: files.map((f) => ({ added: 1, removed: 0, binary: false, ...(typeof f === "string" ? { path: f } : f) })) };
 }
 const charged = (...commits) => Object.fromEntries(investigate(commits).charges.map((c) => [c.id, c.counts]));
+
+const tried = new Set();
+/** Checks one crime against commits that are guilty and similar ones that are innocent. A string is a commit with that message. */
+function accuse(id, { guilty, innocent }) {
+  tried.add(id);
+  const check = (example, expected) => {
+    const suspect = typeof example === "string" ? commit(example) : example;
+    const { subject, date, files } = suspect;
+    const verdict = expected ? "should be guilty" : "should be innocent";
+    assert.equal(id in charged(suspect), expected, `${id}: this commit ${verdict}: ${JSON.stringify({ subject, date, files })}`);
+  };
+  assert.ok(guilty.length && innocent.length, `${id}: give at least one guilty and one innocent commit`);
+  for (const example of guilty) check(example, true);
+  for (const example of innocent) check(example, false);
+}
 
 test("a good commit is not a crime", () => {
   assert.deepEqual(charged(commit("Add retry to the upload client", { files: ["src/a.js"] })), {});
@@ -22,37 +39,76 @@ test("uses the author's clock, not this computer's", () => {
   assert.deepEqual(charged(commit("Add parser", { at: "2026-12-25T10:00:00+00:00" })), { holiday: 1 });
 });
 
+test("nights, Fridays and holidays", () => {
+  const at = (iso) => commit("Add parser", { at: `${iso}:00+00:00` });
+  accuse("night", { guilty: [at("2026-03-10T00:00"), at("2026-03-10T04:59")], innocent: [at("2026-03-10T05:00"), at("2026-03-10T23:59")] });
+  accuse("friday", { guilty: [at("2026-03-13T17:00"), at("2026-03-13T23:59")], innocent: [at("2026-03-13T16:59"), at("2026-03-12T18:00")] });
+  accuse("holiday", { guilty: [at("2026-12-25T10:00"), at("2026-01-01T10:00")], innocent: [at("2026-12-24T10:00"), at("2026-01-02T10:00")] });
+});
+
 test("vague messages", () => {
-  for (const s of ["fix", "Fixed.", "updates", "minor changes", "asdasd", "asdf", "f", "...", "stuff"]) assert.equal(charged(commit(s)).vague, 1, s);
-  for (const s of ["fix login", "Update README", "Test the parser", "add"]) assert.equal(charged(commit(s)).vague, undefined, s);
+  accuse("vague", {
+    guilty: ["fix", "Fixed.", "updates", "minor changes", "asdasd", "asdf", "f", "...", "stuff"],
+    innocent: ["fix login", "Update README", "Test the parser", "add"],
+  });
 });
 
 test("perjury", () => {
-  for (const s of ["final fix", "really fix it", "last commit", "this should work", "fix tests for real", "fix build this time", "finally working"])
-    assert.equal(charged(commit(s)).perjury, 1, s);
-  for (const s of ["Render the last rounding step, then try again later", "Add final keyword to the lexer", "Remove last page"])
-    assert.equal(charged(commit(s)).perjury, undefined, s);
+  accuse("perjury", {
+    guilty: ["final fix", "really fix it", "last commit", "this should work", "fix tests for real", "fix build this time", "finally working"],
+    innocent: ["Render the last rounding step, then try again later", "Add final keyword to the lexer", "Remove last page"],
+  });
 });
 
 test("swearing is matched as whole words and censored", () => {
-  assert.equal(charged(commit("Fix the damn build")).swearing, 1);
-  assert.equal(charged(commit("Add Scunthorpe to the shitake list, class assessment")).swearing, undefined);
+  accuse("swearing", {
+    guilty: ["Fix the damn build"],
+    innocent: ["Add Scunthorpe to the shitake list, class assessment"],
+  });
   assert.equal(censor("Fix the damn build"), "Fix the d*** build");
+});
+
+test("reverts", () => {
+  accuse("revert", {
+    guilty: ['Revert "Add the pricing page"', "revert: feat: add the pricing page"],
+    innocent: ["Add a revert button to the editor", "Reverted text is now shown in gray"],
+  });
+});
+
+test("work in progress", () => {
+  accuse("wip", {
+    guilty: ["WIP", "wip: pricing page", "[WIP] Pricing page"],
+    innocent: ["Wipe the cache on logout", "Hide pages marked as WIP"],
+  });
+});
+
+test("shouting", () => {
+  accuse("shouting", {
+    guilty: ["FIX THE BUILD", "WHY IS THIS NOT WORKING!!!"],
+    innocent: ["README", "Update the HTTP API docs", "Parse JSON"],
+  });
 });
 
 test("massive diffs ignore first commits, lockfiles and generated files", () => {
   const big = (path) => [{ path, added: 900, removed: 100 }];
-  assert.equal(charged(commit("Add app", { files: big("src/a.js") }))["massive-diff"], 1);
-  assert.equal(charged(commit("Add app", { files: big("src/a.js"), isRoot: true }))["massive-diff"], undefined);
-  assert.equal(charged(commit("Add dep", { files: big("web/package-lock.json") }))["massive-diff"], undefined);
+  accuse("massive-diff", {
+    guilty: [commit("Add app", { files: big("src/a.js") })],
+    innocent: [
+      commit("Add app", { files: [{ path: "src/a.js", added: 900, removed: 99 }] }),
+      commit("Add app", { files: big("src/a.js"), isRoot: true }),
+      commit("Add dep", { files: big("web/package-lock.json") }),
+    ],
+  });
 });
 
 test("files that should not be there", () => {
-  assert.equal(charged(commit("Add config", { files: ["api/.env"] })).secrets, 1);
-  assert.equal(charged(commit("Add config", { files: [".env.example", "src/.environment"] })).secrets, undefined);
-  assert.equal(charged(commit("Remove config", { files: [{ path: ".env", added: 0, removed: 4 }] })).secrets, undefined);
-  assert.equal(charged(commit("Add deps", { files: ["node_modules/x/index.js"] })).smuggling, 1);
-  assert.equal(charged(commit("Add icon", { files: [{ path: "img/.DS_Store", added: 0, binary: true }] })).littering, 1);
+  const adding = (...files) => commit("Add things", { files });
+  accuse("secrets", {
+    guilty: [adding("api/.env"), adding(".env.production")],
+    innocent: [adding(".env.example", "src/.environment"), commit("Remove config", { files: [{ path: ".env", added: 0, removed: 4 }] })],
+  });
+  accuse("smuggling", { guilty: [adding("node_modules/x/index.js")], innocent: [adding("docs/node_modules.md")] });
+  accuse("littering", { guilty: [adding({ path: "img/.DS_Store", added: 0, binary: true })], innocent: [adding("src/DS_Store.js")] });
 });
 
 test("a spree needs three fixes by one person, each within an hour", () => {
@@ -75,4 +131,16 @@ test("log parsing skips bots and strips terminal escapes", () => {
   assert.equal(commits[0].subject, "Add  [31mred  text");
   assert.deepEqual(commits[0].files.map((f) => [f.path, f.added, f.binary]), [["a b.js", 3, false], ["img.png", 0, true]]);
   assert.equal(clean("a\u202eb"), "a b");
+});
+
+test("the law book is complete", () => {
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  assert.equal(new Set(CRIMES.map((c) => c.id)).size, CRIMES.length, "two crimes have the same id");
+  for (const { id, charge, detail, years } of CRIMES) {
+    assert.ok(charge && detail, `${id}: needs a charge and a detail`);
+    assert.ok(Number.isInteger(years) && years > 0, `${id}: years must be a whole number above 0`);
+    assert.ok(readme.includes(`| ${charge} |`), `${id}: add "${charge}" to the table in README.md`);
+    // Sprees need several commits, so they have their own test above.
+    assert.ok(tried.has(id) || id === "spree", `${id}: add accuse("${id}", { guilty: […], innocent: […] }) to a test above this one`);
+  }
 });

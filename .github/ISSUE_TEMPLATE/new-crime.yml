@@ -1,0 +1,38 @@
+name: Propose a crime
+description: Something developers do in git that belongs on the rap sheet
+labels: ["new crime"]
+body:
+  - type: textarea
+    id: crime
+    attributes:
+      label: What did they do?
+      description: It has to be readable from the commit's message, date, size or file names.
+      placeholder: Used three or more emoji in one commit message
+    validations:
+      required: true
+  - type: textarea
+    id: guilty
+    attributes:
+      label: Guilty examples
+      description: Please make these up, or leave out names and anything private.
+    validations:
+      required: true
+  - type: textarea
+    id: innocent
+    attributes:
+      label: Innocent examples
+      description: Normal commits that look similar and must not be charged.
+    validations:
+      required: true
+  - type: input
+    id: charge
+    attributes:
+      label: Name of the charge and the sentence
+      description: Littering is 1 year, a Friday evening commit is 5 and a .env file is 25.
+      placeholder: Impersonating a Greeting Card, 2 years
+  - type: checkboxes
+    id: own
+    attributes:
+      label: Do you want to write it?
+      options:
+        - label: Yes, I'd like to send the pull request
