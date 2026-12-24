@@ -53,6 +53,24 @@ test("the poster is valid, escaped, and never shows names or commit messages", (
   assert.doesNotMatch(svg, /ann|bob|stuff|damn|NaN|undefined/);
 });
 
+test("deleting a file is not a crime, even a binary one", () => {
+  const repo = mkdtempSync(join(tmpdir(), "crimes-deleted-"));
+  try {
+    const env = { ...process.env, GIT_AUTHOR_DATE: "2026-03-10T12:00:00+0000" };
+    const git = (...args) => execFileSync("git", ["-c", "commit.gpgsign=false", "-c", "user.name=ann", "-c", "user.email=ann@example.com", ...args], { cwd: repo, env });
+    git("init", "-q");
+    writeFileSync(join(repo, ".DS_Store"), Buffer.from([0, 1, 2, 0]));
+    git("add", "-f", ".");
+    git("commit", "-q", "-m", "Add the first page");
+    rmSync(join(repo, ".DS_Store"));
+    git("commit", "-q", "-a", "-m", "Remove the leftover file");
+    const { charges } = JSON.parse(spawnSync(process.execPath, [cli, repo, "--json"], { encoding: "utf8" }).stdout);
+    assert.deepEqual(charges.map((c) => [c.id, c.counts]), [["littering", 1]]);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
 test("fails clearly", () => {
   const bad = run("--limit", "0");
   assert.equal(bad.status, 1);

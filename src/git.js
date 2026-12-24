@@ -41,10 +41,14 @@ export function parseLog(raw) {
     if (!/^\d{4}-/.test(iso ?? "") || BOT.test(author) || BOT.test(email)) continue;
     const [subject, ...lines] = rest.split("\n");
     const files = [];
+    const deleted = new Set(); // From --summary, since line counts can't show that a binary file was deleted
     for (const line of lines) {
       const match = line.match(/^(\d+|-)\t(\d+|-)\t(.+)$/);
       if (match) files.push({ added: Number(match[1]) || 0, removed: Number(match[2]) || 0, binary: match[1] === "-", path: match[3] });
+      const gone = line.match(/^ delete mode \d+ (.+)$/);
+      if (gone) deleted.add(gone[1]);
     }
+    for (const file of files) file.deleted = deleted.has(file.path);
     commits.push({ hash, isRoot: !parents, author: clean(author), email: email.toLowerCase(), date: parseDate(iso), subject: clean(subject), files });
   }
   return commits;
@@ -54,7 +58,7 @@ export async function readHistory({ cwd = process.cwd(), author, since, until, l
   const root = (await git(["rev-parse", "--show-toplevel"], cwd)).trim();
   if (!(await git(["rev-list", "-n", "1", "--all"], root)).trim()) throw new Error("No commits yet. Suspiciously clean.");
 
-  const args = ["log", "--no-merges", "--no-renames", "--numstat", `--max-count=${limit}`];
+  const args = ["log", "--no-merges", "--no-renames", "--numstat", "--summary", `--max-count=${limit}`];
   args.push(`--pretty=format:${RECORD}%H${FIELD}%P${FIELD}%aN${FIELD}%aE${FIELD}%aI${FIELD}%s`);
   if (author) args.push("--regexp-ignore-case", "--fixed-strings", `--author=${author}`);
   if (since) args.push(`--since=${since}`);

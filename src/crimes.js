@@ -6,7 +6,7 @@ const FIXING = /^(?:[a-z]+(?:\([^)]*\))?!?:\s*)?(?:hot|bug)?fix(?:e[sd]|ing)?\b|
 
 const ONE_HOUR = 60 * 60 * 1000;
 const some = (test) => (commits) => commits.filter(test);
-const adds = (test) => some((c) => c.files.some((f) => (f.added > 0 || f.binary) && test(f.path)));
+const adds = (test) => some((c) => c.files.some((f) => (f.added > 0 || f.binary) && !f.deleted && test(f.path)));
 
 export function linesChanged(commit) {
   return commit.files.reduce((sum, f) => (GENERATED.test(f.path) ? sum : sum + f.added + f.removed), 0);
