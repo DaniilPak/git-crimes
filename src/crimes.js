@@ -69,6 +69,8 @@ export const CRIMES = [
     find: some((c) => VAGUE.test(c.subject)) },
   { id: "revert", charge: "Tampering with the Scene", detail: "reverted a commit", years: 3,
     find: some((c) => /^revert\b/i.test(c.subject)) },
+  { id: "filibustering", charge: "Filibustering", detail: "wrote a subject longer than 100 characters", years: 2,
+    find: some((c) => !/^revert\b/i.test(c.subject) && [...c.subject].length > 100) },
   { id: "swearing", charge: "Disorderly Conduct", detail: "swore in a commit message", years: 2,
     find: some((c) => c.subject.search(SWEARING) >= 0) },
   { id: "wip", charge: "Leaving a Commit Unattended", detail: "committed work in progress", years: 2,

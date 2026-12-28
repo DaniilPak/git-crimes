@@ -71,6 +71,30 @@ test("deleting a file is not a crime, even a binary one", () => {
   }
 });
 
+test("filibustering excludes the commit body and reverts", () => {
+  const repo = mkdtempSync(join(tmpdir(), "crimes-long-subject-"));
+  try {
+    const env = { ...process.env, GIT_AUTHOR_DATE: "2026-03-10T12:00:00+0000", GIT_COMMITTER_DATE: "2026-03-10T12:00:00+0000" };
+    const git = (...args) => execFileSync("git", ["-c", "commit.gpgsign=false", "-c", "user.name=ann", "-c", "user.email=ann@example.com", ...args], { cwd: repo, env, encoding: "utf8" });
+    git("init", "-q");
+    const subject = "Describe the change ".padEnd(100, "x");
+    git("commit", "-q", "--allow-empty", "-m", subject);
+    git("commit", "-q", "--allow-empty", "-m", "Add parser", "-m", "Long explanation ".repeat(20));
+    writeFileSync(join(repo, "a.txt"), "a");
+    git("add", "a.txt");
+    git("commit", "-q", "-m", subject + "x");
+    const guilty = git("rev-parse", "HEAD").trim();
+    git("revert", "--no-edit", "HEAD");
+    const result = spawnSync(process.execPath, [cli, repo, "--json"], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    const charge = JSON.parse(result.stdout).charges.find((c) => c.id === "filibustering");
+    assert.equal(charge?.counts, 1);
+    assert.deepEqual(charge.commits, [guilty]);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
 test("fails clearly", () => {
   const bad = run("--limit", "0");
   assert.equal(bad.status, 1);
