@@ -63,6 +63,7 @@ Install it with `npm install -g git-crimes` and it becomes a git command: `git c
 | Contempt of Family | Committed on Christmas or New Year's Day |
 | Withholding Evidence | Wrote "fix", "update" or "stuff" and nothing else |
 | Tampering with the Scene | Reverted a commit |
+| Filibustering | Wrote a subject longer than 100 characters (except reverts) |
 | Disorderly Conduct | Swore in a commit message |
 | Leaving a Commit Unattended | Committed work in progress |
 | Disturbing the Peace | WROTE IT LIKE THIS |

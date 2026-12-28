@@ -134,6 +134,14 @@ test("log parsing skips bots and strips terminal escapes", () => {
   assert.equal(clean("a\u202eb"), "a b");
 });
 
+test("filibustering counts subjects over 100 characters, except reverts", () => {
+  const subject = "Describe the change ".padEnd(100, "x");
+  accuse("filibustering", {
+    guilty: [subject + "x", "Describe ".padEnd(101, "é"), "Add ".padEnd(99, "x") + "😀😀"],
+    innocent: [subject, "Add ".padEnd(99, "x") + "😀", 'Revert "' + subject + '"', "revert: " + subject],
+  });
+});
+
 test("the law book is complete", () => {
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   assert.equal(new Set(CRIMES.map((c) => c.id)).size, CRIMES.length, "two crimes have the same id");
