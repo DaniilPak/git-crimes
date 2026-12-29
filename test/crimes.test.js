@@ -119,6 +119,38 @@ test("a spree needs three fixes by one person, each within an hour", () => {
   assert.equal(charged(fix("01"), fix("20", "b@example.com"), fix("40")).spree, undefined);
 });
 
+test("identical subjects need three consecutive commits by one author", () => {
+  tried.add("repeat-subject");
+  const repeat = (minute, email, subject = "address review comments") =>
+    commit(subject, { at: `2026-03-10T12:${minute}:00+00:00`, email });
+  const a = repeat("01"), b = repeat("10"), c = repeat("20"), d = repeat("30");
+  const other = repeat("15", "b@example.com");
+
+  // Chronological per-author ordering, even if another author intervenes and
+  // the input is newest-first like git log.
+  const charge = investigate([d, c, other, b, a]).charges.find((x) => x.id === "repeat-subject");
+  assert.deepEqual(charge?.commits.map((x) => x.hash), [b.hash, c.hash, d.hash]);
+  assert.equal(charged(a, b, c)["repeat-subject"], 2);
+  assert.equal(charged(a, b)["repeat-subject"], undefined);
+  assert.equal(charged(a, other, c)["repeat-subject"], undefined);
+
+  // A different subject by the same author ends the run, even if it returns
+  // later. Exact equality is case-sensitive.
+  assert.equal(charged(a, repeat("05", undefined, "Add tests"), b, repeat("15", undefined, "Address review comments"), c)["repeat-subject"], undefined);
+  assert.equal(charged(a, repeat("05", undefined, "Address review comments"), b)["repeat-subject"], undefined);
+  // Two separate qualifying runs both count; there is no one-hour limit in
+  // the repeated-subject rule.
+  const later = (day) => commit("Address more feedback", { at: `2026-03-${day}T12:00:00+00:00` });
+  assert.equal(charged(a, b, c, later("11"), later("12"), later("13"))["repeat-subject"], 4);
+});
+
+test("identical vague subjects are charged only as Withholding Evidence", () => {
+  const fixes = ["01", "10", "20"].map((minute) =>
+    commit("update", { at: `2026-03-10T12:${minute}:00+00:00` }));
+  assert.equal(charged(...fixes).vague, 3);
+  assert.equal(charged(...fixes)["repeat-subject"], undefined);
+});
+
 test("repeat offenses add less and less", () => {
   assert.equal(sentenceFor(5, 0), 0);
   assert.equal(sentenceFor(5, 1), 5);
