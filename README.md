@@ -62,6 +62,7 @@ Install it with `npm install -g git-crimes` and it becomes a git command: `git c
 | Coding Under the Influence of 3 a.m. | Committed between midnight and 5 a.m. |
 | Contempt of Family | Committed on Christmas or New Year's Day |
 | Withholding Evidence | Wrote "fix", "update" or "stuff" and nothing else |
+| Repeating Testimony | Reused the same subject for three or more consecutive commits by one author (except vague subjects) |
 | Tampering with the Scene | Reverted a commit |
 | Disorderly Conduct | Swore in a commit message |
 | Leaving a Commit Unattended | Committed work in progress |

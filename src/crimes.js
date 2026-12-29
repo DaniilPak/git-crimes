@@ -38,6 +38,29 @@ function fixSprees(commits) {
   return guilty;
 }
 
+/** Three or more identical subjects in a row for one author. The first commit is just work. */
+function repeatedSubjects(commits) {
+  const byAuthor = groupBy(commits, (c) => c.email);
+  const guilty = [];
+  for (const own of byAuthor.values()) {
+    let run = [];
+    const close = () => {
+      if (run.length >= 3) guilty.push(...run.slice(1));
+      run = [];
+    };
+    for (const commit of [...own].sort((a, b) => a.date.time - b.date.time)) {
+      if (VAGUE.test(commit.subject)) {
+        close();
+        continue;
+      }
+      if (run.length && commit.subject !== run[0].subject) close();
+      run.push(commit);
+    }
+    close();
+  }
+  return guilty;
+}
+
 function groupBy(items, key) {
   const groups = new Map();
   for (const item of items) {
@@ -67,6 +90,8 @@ export const CRIMES = [
     find: some((c) => (c.date.month === 12 && c.date.day === 25) || (c.date.month === 1 && c.date.day === 1)) },
   { id: "vague", charge: "Withholding Evidence", detail: 'wrote "fix", "update" or "stuff" and nothing else', years: 3,
     find: some((c) => VAGUE.test(c.subject)) },
+  { id: "repeat-subject", charge: "Repeating Testimony", detail: "reused a subject for three or more commits in a row", years: 3,
+    find: repeatedSubjects },
   { id: "revert", charge: "Tampering with the Scene", detail: "reverted a commit", years: 3,
     find: some((c) => /^revert\b/i.test(c.subject)) },
   { id: "swearing", charge: "Disorderly Conduct", detail: "swore in a commit message", years: 2,
